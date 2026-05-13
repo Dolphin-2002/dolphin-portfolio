@@ -1,13 +1,15 @@
 import { motion } from 'framer-motion'
-import { useInView } from 'react-intersection-observer'
 import { useState } from 'react'
+import type { ChangeEvent, FormEvent } from 'react'
+import { useInView } from 'react-intersection-observer'
 
-const Contact: React.FC = () => {
+type FormStatus = 'idle' | 'sending' | 'sent' | 'error'
+
+function Contact() {
   const { ref, inView } = useInView({
-    threshold: 0.3,
+    threshold: 0.2,
     triggerOnce: true
   })
-
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -15,90 +17,80 @@ const Contact: React.FC = () => {
     subject: '',
     message: ''
   })
-
-  const [focusedField, setFocusedField] = useState<string | null>(null)
   const [attachment, setAttachment] = useState<File | null>(null)
+  const [status, setStatus] = useState<FormStatus>('idle')
+  const [statusMessage, setStatusMessage] = useState('')
 
   const contactMethods = [
     {
-      icon: "📱",
-      title: "LinkedIn",
-      value: "Connect with me",
-      color: "#0077B5",
-      link: "https://www.linkedin.com/in/kulashekaram-danussuthan-b2a601335?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=ios_app"
+      title: 'LinkedIn',
+      value: 'Connect professionally',
+      link: 'https://www.linkedin.com/in/kulashekaram-danussuthan-b2a601335?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=ios_app'
     },
     {
-      icon: "🐱",
-      title: "GitHub",
-      value: "View my repos",
-      color: "#333",
-      link: "https://github.com/Dolphin-2002"
+      title: 'GitHub',
+      value: 'Review public repositories',
+      link: 'https://github.com/Dolphin-2002'
     }
   ]
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleInputChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [event.target.name]: event.target.value
     })
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null
-    setAttachment(file)
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setAttachment(event.target.files?.[0] || null)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const readAttachment = (file: File) =>
+    new Promise<{ name: string; type: string; content: string | ArrayBuffer | null }>((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        resolve({
+          name: file.name,
+          type: file.type,
+          content: reader.result
+        })
+      }
+      reader.readAsDataURL(file)
+    })
 
-    // Basic validation
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+
     if (!formData.name || !formData.email || !formData.subject || !formData.message) {
-      alert('Please fill in all required fields')
+      setStatus('error')
+      setStatusMessage('Please complete the required fields before sending.')
       return
     }
 
-    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(formData.email)) {
-      alert('Please enter a valid email address')
+      setStatus('error')
+      setStatusMessage('Please enter a valid email address.')
       return
     }
 
-    // Show loading state
-    const submitButton = document.querySelector('.submit-button') as HTMLButtonElement
-    if (submitButton) {
-      submitButton.disabled = true
-      submitButton.textContent = 'Sending... 🐬'
-    }
+    setStatus('sending')
+    setStatusMessage('Sending your message...')
 
     try {
-      // Prepare form data for submission
-      const submitData: any = {
-        name: formData.name,
-        email: formData.email,
-        reason: formData.reason,
-        subject: formData.subject,
-        message: formData.message
-      }
+      const submitData: {
+        name: string
+        email: string
+        reason: string
+        subject: string
+        message: string
+        attachment?: { name: string; type: string; content: string | ArrayBuffer | null }
+      } = { ...formData }
 
-      // Handle file attachment
       if (attachment) {
-        const reader = new FileReader()
-        const filePromise = new Promise((resolve) => {
-          reader.onload = () => {
-            submitData.attachment = {
-              name: attachment.name,
-              type: attachment.type,
-              content: reader.result
-            }
-            resolve(submitData)
-          }
-          reader.readAsDataURL(attachment)
-        })
-        await filePromise
+        submitData.attachment = await readAttachment(attachment)
       }
 
-      // Send to Netlify function
       const response = await fetch('/.netlify/functions/send-contact-email', {
         method: 'POST',
         headers: {
@@ -109,51 +101,24 @@ const Contact: React.FC = () => {
 
       const result = await response.json()
 
-      if (response.ok && result.success) {
-        alert('Thank you! Your message has been sent successfully. Check your email for confirmation! 🐬')
-        // Reset form
-        setFormData({
-          name: '',
-          email: '',
-          reason: 'Work',
-          subject: '',
-          message: ''
-        })
-        setAttachment(null)
-        // Reset file input
-        const fileInput = document.getElementById('attachment') as HTMLInputElement
-        if (fileInput) fileInput.value = ''
-      } else {
-        // Handle different error types
-        let errorMessage = 'Failed to send message. '
-
-        if (result.error) {
-          if (result.error.includes('Missing')) {
-            errorMessage += 'Please fill in all required fields.';
-          } else if (result.error.includes('email')) {
-            errorMessage += 'Please enter a valid email address.';
-          } else if (result.error.includes('Attachment too large')) {
-            errorMessage += 'File size must be under 10MB.';
-          } else if (result.error.includes('Invalid attachment')) {
-            errorMessage += 'Please check your file and try again.';
-          } else {
-            errorMessage += result.error;
-          }
-        } else {
-          errorMessage += 'Please try again later or contact us directly.';
-        }
-
-        alert(errorMessage)
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Message could not be sent.')
       }
+
+      setFormData({
+        name: '',
+        email: '',
+        reason: 'Work',
+        subject: '',
+        message: ''
+      })
+      setAttachment(null)
+      setStatus('sent')
+      setStatusMessage('Message sent. Thank you for reaching out.')
     } catch (error) {
       console.error('Submission error:', error)
-      alert('Failed to send message. Please try again later.')
-    } finally {
-      // Reset button
-      if (submitButton) {
-        submitButton.disabled = false
-        submitButton.textContent = 'Send Message ✈️'
-      }
+      setStatus('error')
+      setStatusMessage('Message could not be sent right now. Please try again later.')
     }
   }
 
@@ -162,19 +127,19 @@ const Contact: React.FC = () => {
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.2,
-        delayChildren: 0.1
+        staggerChildren: 0.12,
+        delayChildren: 0.12
       }
     }
   }
 
   const itemVariants = {
-    hidden: { y: 50, opacity: 0 },
+    hidden: { y: 34, opacity: 0 },
     visible: {
       y: 0,
       opacity: 1,
       transition: {
-        type: "spring" as const,
+        type: 'spring' as const,
         damping: 20,
         stiffness: 100
       }
@@ -187,302 +152,79 @@ const Contact: React.FC = () => {
         className="container"
         variants={containerVariants}
         initial="hidden"
-        animate={inView ? "visible" : "hidden"}
+        animate={inView ? 'visible' : 'hidden'}
       >
-        <motion.div className="section-header" variants={itemVariants}>
-          <motion.span 
-            className="section-emoji"
-            animate={{ 
-              rotate: [0, 20, -20, 0],
-              scale: [1, 1.2, 1]
-            }}
-            transition={{ 
-              duration: 3,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-          >
-            📧
-          </motion.span>
-          <h2>Let's Connect</h2>
-          <p>I'd love to hear from you! Let's build something amazing together.</p>
+        <motion.div className="section-kicker" variants={itemVariants}>
+          Contact
+        </motion.div>
+        <motion.div className="section-header split-header" variants={itemVariants}>
+          <div>
+            <h2>Let&apos;s Connect</h2>
+            <p>Open to project conversations, collaboration, internships, and practical learning opportunities.</p>
+          </div>
         </motion.div>
 
         <div className="contact-content">
           <motion.div className="contact-methods" variants={itemVariants}>
-            {contactMethods.map((method, index) => (
-              <motion.a
-                key={index}
-                href={method.link}
-                className="contact-method"
-                variants={itemVariants}
-                whileHover={{
-                  scale: 1.05,
-                  y: -5,
-                  boxShadow: `0 15px 30px ${method.color}30`
-                }}
-                whileTap={{ scale: 0.95 }}
-                transition={{ type: "spring", stiffness: 300 }}
-                style={{ borderColor: method.color + '30' }}
-              >
-                <motion.div
-                  className="contact-icon"
-                  animate={{
-                    rotate: [0, 10, -10, 0],
-                    scale: [1, 1.1, 1]
-                  }}
-                  transition={{
-                    duration: 2 + index * 0.3,
-                    repeat: Infinity,
-                    delay: index * 0.2
-                  }}
-                >
-                  {method.icon}
-                </motion.div>
-                <h4 style={{ color: method.color }}>{method.title}</h4>
-                <p>{method.value}</p>
-                
-                <motion.div
-                  className="contact-method-bg"
-                  style={{ backgroundColor: method.color }}
-                  initial={{ scale: 0, opacity: 0 }}
-                  whileHover={{ scale: 1, opacity: 0.1 }}
-                  transition={{ duration: 0.3 }}
-                />
-              </motion.a>
+            {contactMethods.map((method) => (
+              <a key={method.title} href={method.link} className="contact-method" target="_blank" rel="noopener noreferrer">
+                <span>{method.title}</span>
+                <strong>{method.value}</strong>
+              </a>
             ))}
           </motion.div>
 
-          <motion.div className="contact-form-container" variants={itemVariants}>
-            <motion.form 
-              className="contact-form"
-              onSubmit={handleSubmit}
-              whileHover={{ 
-                boxShadow: "0 20px 40px rgba(0, 123, 255, 0.1)" 
-              }}
-            >
-              <h3>Send me a message</h3>
-              
-              <motion.div className="form-group">
-                <motion.input
-                  type="text"
-                  name="name"
-                  placeholder="Your Name"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  onFocus={() => setFocusedField('name')}
-                  onBlur={() => setFocusedField(null)}
-                  className={focusedField === 'name' ? 'focused' : ''}
-                  whileFocus={{ 
-                    scale: 1.02,
-                    boxShadow: "0 0 20px rgba(0, 123, 255, 0.3)"
-                  }}
-                />
-                <motion.label
-                  className="floating-label"
-                  animate={{
-                    y: focusedField === 'name' || formData.name ? -25 : 0,
-                    scale: focusedField === 'name' || formData.name ? 0.8 : 1,
-                    color: focusedField === 'name' ? '#007BFF' : '#666'
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  👤 Name
-                </motion.label>
-              </motion.div>
+          <motion.form className="contact-form" onSubmit={handleSubmit} variants={itemVariants}>
+            <div className="form-grid">
+              <label className="form-group">
+                <span>Name</span>
+                <input type="text" name="name" value={formData.name} onChange={handleInputChange} required />
+              </label>
+              <label className="form-group">
+                <span>Email</span>
+                <input type="email" name="email" value={formData.email} onChange={handleInputChange} required />
+              </label>
+            </div>
 
-              <motion.div className="form-group">
-                <motion.input
-                  type="email"
-                  name="email"
-                  placeholder="Your Email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  onFocus={() => setFocusedField('email')}
-                  onBlur={() => setFocusedField(null)}
-                  className={focusedField === 'email' ? 'focused' : ''}
-                  whileFocus={{ 
-                    scale: 1.02,
-                    boxShadow: "0 0 20px rgba(0, 123, 255, 0.3)"
-                  }}
-                />
-                <motion.label
-                  className="floating-label"
-                  animate={{
-                    y: focusedField === 'email' || formData.email ? -25 : 0,
-                    scale: focusedField === 'email' || formData.email ? 0.8 : 1,
-                    color: focusedField === 'email' ? '#007BFF' : '#666'
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  📧 Email
-                </motion.label>
-              </motion.div>
+            <div className="form-grid">
+              <label className="form-group">
+                <span>Reason</span>
+                <select name="reason" value={formData.reason} onChange={handleInputChange}>
+                  <option value="Work">Work inquiry</option>
+                  <option value="Collaboration">Collaboration</option>
+                  <option value="Internship">Internship</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+              <label className="form-group">
+                <span>Subject</span>
+                <input type="text" name="subject" value={formData.subject} onChange={handleInputChange} required />
+              </label>
+            </div>
 
-              <motion.div className="form-group">
-                <motion.select
-                  name="reason"
-                  value={formData.reason}
-                  onChange={handleInputChange}
-                  onFocus={() => setFocusedField('reason')}
-                  onBlur={() => setFocusedField(null)}
-                  className={focusedField === 'reason' ? 'focused' : ''}
-                  whileFocus={{ 
-                    scale: 1.02,
-                    boxShadow: "0 0 20px rgba(0, 123, 255, 0.3)"
-                  }}
-                >
-                  <option value="Work">🤝 Work Inquiry</option>
-                  <option value="Collaboration">🎨 Collaboration</option>
-                  <option value="Other">📋 Other</option>
-                </motion.select>
-                <motion.label
-                  className="floating-label"
-                  animate={{
-                    y: focusedField === 'reason' || formData.reason ? -25 : 0,
-                    scale: focusedField === 'reason' || formData.reason ? 0.8 : 1,
-                    color: focusedField === 'reason' ? '#007BFF' : '#666'
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  📌 Reason for Contact
-                </motion.label>
-              </motion.div>
+            <label className="form-group">
+              <span>Message</span>
+              <textarea name="message" value={formData.message} onChange={handleInputChange} rows={5} required />
+            </label>
 
-              <motion.div className="form-group">
-                <motion.input
-                  type="text"
-                  name="subject"
-                  placeholder="Subject"
-                  value={formData.subject}
-                  onChange={handleInputChange}
-                  onFocus={() => setFocusedField('subject')}
-                  onBlur={() => setFocusedField(null)}
-                  className={focusedField === 'subject' ? 'focused' : ''}
-                  whileFocus={{ 
-                    scale: 1.02,
-                    boxShadow: "0 0 20px rgba(0, 123, 255, 0.3)"
-                  }}
-                />
-                <motion.label
-                  className="floating-label"
-                  animate={{
-                    y: focusedField === 'subject' || formData.subject ? -25 : 0,
-                    scale: focusedField === 'subject' || formData.subject ? 0.8 : 1,
-                    color: focusedField === 'subject' ? '#007BFF' : '#666'
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  📝 Subject
-                </motion.label>
-              </motion.div>
+            <label className="file-input-wrapper">
+              <span>Attachment</span>
+              <input type="file" name="attachment" accept="image/*,application/pdf" onChange={handleFileChange} />
+              <strong>{attachment ? attachment.name : 'Optional PDF or image'}</strong>
+            </label>
 
-              <motion.div className="form-group">
-                <motion.textarea
-                  name="message"
-                  placeholder="Your Message"
-                  value={formData.message}
-                  onChange={handleInputChange}
-                  onFocus={() => setFocusedField('message')}
-                  onBlur={() => setFocusedField(null)}
-                  className={focusedField === 'message' ? 'focused' : ''}
-                  rows={5}
-                  whileFocus={{ 
-                    scale: 1.02,
-                    boxShadow: "0 0 20px rgba(0, 123, 255, 0.3)"
-                  }}
-                />
-                <motion.label
-                  className="floating-label"
-                  animate={{
-                    y: focusedField === 'message' || formData.message ? -25 : 0,
-                    scale: focusedField === 'message' || formData.message ? 0.8 : 1,
-                    color: focusedField === 'message' ? '#007BFF' : '#666'
-                  }}
-                  transition={{ duration: 0.2 }}
-                >
-                  💬 Message
-                </motion.label>
-              </motion.div>
+            {statusMessage && <p className={`form-status ${status}`}>{statusMessage}</p>}
 
-              <motion.div className="form-group">
-                <div className="file-input-wrapper">
-                  <input
-                    type="file"
-                    name="attachment"
-                    accept="image/*,application/pdf"
-                    onChange={handleFileChange}
-                    id="attachment"
-                  />
-                  <label htmlFor="attachment" className="file-input-label">
-                    📎 Choose file (optional)
-                  </label>
-                  <span className="file-name">
-                    {attachment ? attachment.name : 'No file selected'}
-                  </span>
-                </div>
-              </motion.div>
-
-              <motion.button
-                type="submit"
-                className="submit-button"
-                whileHover={{ 
-                  scale: 1.05,
-                  boxShadow: "0 10px 30px rgba(0, 123, 255, 0.4)"
-                }}
-                whileTap={{ scale: 0.95 }}
-                transition={{ type: "spring", stiffness: 300 }}
-              >
-                <motion.span
-                  animate={{
-                    x: [0, 5, 0],
-                  }}
-                  transition={{
-                    duration: 1.5,
-                    repeat: Infinity,
-                    ease: "easeInOut"
-                  }}
-                >
-                  Send Message 
-                </motion.span>
-                <motion.span
-                  className="send-icon"
-                  animate={{
-                    x: [0, 5, 0],
-                    rotate: [0, 15, 0]
-                  }}
-                  transition={{
-                    duration: 1.5,
-                    repeat: Infinity,
-                    ease: "easeInOut"
-                  }}
-                >
-                  ✈️
-                </motion.span>
-              </motion.button>
-            </motion.form>
-          </motion.div>
+            <button type="submit" className="submit-button" disabled={status === 'sending'}>
+              {status === 'sending' ? 'Sending...' : 'Send message'}
+            </button>
+          </motion.form>
         </div>
 
-        <motion.footer 
-          className="portfolio-footer"
-          variants={itemVariants}
-          initial={{ opacity: 0 }}
-          animate={inView ? { opacity: 1 } : {}}
-          transition={{ delay: 0.8 }}
-        >
-          <motion.p
-            animate={{
-              opacity: [0.7, 1, 0.7],
-            }}
-            transition={{
-              duration: 2,
-              repeat: Infinity,
-              ease: "easeInOut"
-            }}
-          >
-            Made with 💙 by <strong>Kulashekaram Danussuthan</strong> • © 2025
-          </motion.p>
+        <motion.footer className="portfolio-footer" variants={itemVariants}>
+          <p>
+            Made by <strong>Kulashekaram Danussuthan</strong> / 2026
+          </p>
         </motion.footer>
       </motion.div>
     </section>

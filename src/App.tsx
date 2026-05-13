@@ -6,8 +6,10 @@ import {
   About,
   Projects,
   Skills,
+  Certificates,
   Contact,
-  ParticleBackground
+  ParticleBackground,
+  CosmicScene3D
 } from './components'
 import './App.css'
 
@@ -16,8 +18,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    // Simulate loading time
-    const timer = setTimeout(() => setIsLoading(false), 2000)
+    const timer = setTimeout(() => setIsLoading(false), 900)
     return () => clearTimeout(timer)
   }, [])
 
@@ -38,18 +39,18 @@ function App() {
       <div className="loading-screen">
         <motion.div
           className="loading-animation"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1, rotate: 360 }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.8, repeat: Infinity, repeatType: 'reverse', ease: "easeInOut" }}
         >
-          🐬
+          <span />
         </motion.div>
         <motion.h2
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
         >
-          Loading...
+          Preparing mission control
         </motion.h2>
       </div>
     )
@@ -58,6 +59,7 @@ function App() {
   return (
     <>
       <ParticleBackground />
+      <CosmicScene3D />
       <Navigation activeSection={activeSection} setActiveSection={setActiveSection} />
       
       <motion.div
@@ -71,6 +73,7 @@ function App() {
         <Hero />
         <About />
         <Skills />
+        <Certificates />
         <Projects />
         <Contact />
       </motion.div>

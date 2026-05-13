@@ -10,11 +10,12 @@ const Navigation: React.FC<NavigationProps> = ({ activeSection, setActiveSection
   const [isOpen, setIsOpen] = useState(false)
 
   const navItems = [
-    { id: 'home', label: 'Home', emoji: '🏠' },
-    { id: 'about', label: 'About', emoji: '👤' },
-    { id: 'skills', label: 'Skills', emoji: '⚡' },
-    { id: 'projects', label: 'Projects', emoji: '💼' },
-    { id: 'contact', label: 'Contact', emoji: '📧' }
+    { id: 'home', label: 'Home' },
+    { id: 'about', label: 'About' },
+    { id: 'skills', label: 'Skills' },
+    { id: 'certificates', label: 'Certificates' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'contact', label: 'Contact' }
   ]
 
   const menuVariants = {
@@ -55,8 +56,8 @@ const Navigation: React.FC<NavigationProps> = ({ activeSection, setActiveSection
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
-          <span className="logo-emoji">🐬</span>
-          Kulashekaram D.
+          <span className="logo-mark">KD</span>
+          <span>Kulashekaram D.</span>
         </motion.div>
         
         <div className="nav-items">
@@ -80,7 +81,6 @@ const Navigation: React.FC<NavigationProps> = ({ activeSection, setActiveSection
                 stiffness: 300
               }}
             >
-              <span className="nav-emoji">{item.emoji}</span>
               {item.label}
               {activeSection === item.id && (
                 <motion.div
@@ -147,7 +147,6 @@ const Navigation: React.FC<NavigationProps> = ({ activeSection, setActiveSection
                 x: 10
               }}
             >
-              <span className="nav-emoji">{item.emoji}</span>
               {item.label}
             </motion.a>
           ))}

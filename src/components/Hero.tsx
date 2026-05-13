@@ -1,184 +1,116 @@
-import { motion, AnimatePresence } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import profileImage from '../image/profile.jpg'
 
-const Hero: React.FC = () => {
-  const [text, setText] = useState('')
-  const [showScrollIndicator, setShowScrollIndicator] = useState(true)
-  const fullText = "Hi, I'm Kulashekaram Danussuthan"
-  
-  useEffect(() => {
-    let currentIndex = 0
-    const timer = setInterval(() => {
-      setText(fullText.slice(0, currentIndex + 1))
-      currentIndex++
-      if (currentIndex >= fullText.length) {
-        clearInterval(timer)
-      }
-    }, 100)
-    return () => clearInterval(timer)
-  }, [])
+const heroMetrics = [
+  { value: 'HND', label: 'Software Engineering' },
+  { value: '17', label: 'Verified credentials' },
+  { value: 'Full-stack', label: 'Web development focus' }
+]
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowScrollIndicator(false)
-    }, 2000)
-    return () => clearTimeout(timer)
-  }, [])
-
+function Hero() {
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.3,
-        delayChildren: 0.2
+        staggerChildren: 0.12,
+        delayChildren: 0.1
       }
     }
   }
 
   const itemVariants = {
-    hidden: { y: 50, opacity: 0 },
+    hidden: { y: 28, opacity: 0 },
     visible: {
       y: 0,
       opacity: 1,
       transition: {
-        type: "spring" as const,
-        damping: 12,
-        stiffness: 200
+        type: 'spring' as const,
+        damping: 18,
+        stiffness: 110
       }
     }
   }
 
   return (
     <section className="hero" id="home">
-      <motion.div
-        className="hero-background"
-        initial={{ scale: 1.1, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 2 }}
-      />
-      
+      <div className="hero-orbit hero-orbit-one" />
+      <div className="hero-orbit hero-orbit-two" />
+
       <motion.div
         className="hero-content"
         variants={containerVariants}
         initial="hidden"
         animate="visible"
       >
-        <motion.div
-          className="hero-image-container"
-          variants={itemVariants}
-        >
-          <motion.img
-            src="/profile.jpg"
-            alt="Kulashekaram Danussuthan"
-            className="hero-profile-image"
-            data-cursor="default"
-            whileHover={{ 
-              scale: 1.05,
-              boxShadow: "0 20px 40px rgba(0, 168, 255, 0.4)"
-            }}
-            transition={{ 
-              type: "spring", 
-              stiffness: 300, 
-              damping: 25 
-            }}
-            onError={(e) => {
-              console.error('Image failed to load:', e);
-              e.currentTarget.style.display = 'none';
-            }}
-          />
+        <motion.div className="hero-copy" variants={itemVariants}>
+          <span className="hero-kicker">Software Engineering Student / Full-stack Developer</span>
+          <h1>Kulashekaram Danussuthan</h1>
+          <p>
+            I build practical web systems with a growing cybersecurity focus, clean interface
+            thinking, and the discipline to keep learning beyond the classroom.
+          </p>
+
+          <div className="hero-actions">
+            <motion.a
+              href="#projects"
+              className="btn btn-primary"
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              Explore work
+            </motion.a>
+            <motion.a
+              href="#certificates"
+              className="btn btn-secondary"
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              View credentials
+            </motion.a>
+            <motion.a
+              href="https://drive.google.com/file/d/1Bppp16oNoHDYR2W3B016jeah-8jkF-4n/view?usp=sharing"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost"
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              Resume
+            </motion.a>
+          </div>
         </motion.div>
-        
-        <motion.h1
-          className="hero-title"
-          variants={itemVariants}
-        >
-          {text}
-          <motion.span
-            className="cursor"
-            animate={{ opacity: [1, 0, 1] }}
-            transition={{ duration: 0.8, repeat: Infinity }}
-          >
-            |
-          </motion.span>
-        </motion.h1>
-        
-        <motion.p
-          className="hero-subtitle"
-          variants={itemVariants}
-        >
-          Software Engineering Student | Full-Stack Developer | Problem Solver
-        </motion.p>
-        
-        <motion.div
-          className="hero-buttons"
-          variants={itemVariants}
-        >
-          <motion.a
-            href="#projects"
-            className="btn btn-primary"
-            whileHover={{ 
-              scale: 1.05,
-              boxShadow: "0 10px 30px rgba(0, 123, 255, 0.3)"
-            }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 17 }}
-          >
-            View My Work
-          </motion.a>
-          
-          <motion.a
-            href="https://www.linkedin.com/in/kulashekaram-danussuthan-b2a601335?utm_source=share&utm_campaign=share_via&utm_content=profile&utm_medium=ios_app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-secondary"
-            whileHover={{ 
-              scale: 1.05,
-              backgroundColor: "rgba(0, 119, 181, 0.2)"
-            }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 17 }}
-          >
-            📱 LinkedIn Profile
-          </motion.a>
-          
-          <motion.a
-            href="https://drive.google.com/file/d/1Bppp16oNoHDYR2W3B016jeah-8jkF-4n/view?usp=sharing"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-resume"
-            whileHover={{ 
-              scale: 1.05,
-              backgroundColor: "rgba(0, 168, 255, 0.1)"
-            }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 17 }}
-          >
-            📄 Download Resume
-          </motion.a>
+
+        <motion.div className="hero-visual" variants={itemVariants}>
+          <div className="portrait-planet">
+            <img src={profileImage} alt="Kulashekaram Danussuthan" />
+            <span className="planet-ring planet-ring-one" />
+            <span className="planet-ring planet-ring-two" />
+          </div>
+          <div className="signal-card signal-card-top">
+            <span>Primary path</span>
+            <strong>Full-stack development</strong>
+          </div>
+          <div className="signal-card signal-card-bottom">
+            <span>Security orbit</span>
+            <strong>Ethical hacking labs</strong>
+          </div>
         </motion.div>
       </motion.div>
-      
-      <AnimatePresence>
-        {showScrollIndicator && (
-          <motion.div
-            className="scroll-indicator"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.5 }}
-          >
-            <motion.div
-              className="scroll-arrow"
-              animate={{ y: [0, 10, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              ↓
-            </motion.div>
-            <span>Scroll to explore</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
+      <motion.div
+        className="hero-metrics"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.8, duration: 0.7 }}
+      >
+        {heroMetrics.map((metric) => (
+          <div key={metric.label}>
+            <strong>{metric.value}</strong>
+            <span>{metric.label}</span>
+          </div>
+        ))}
+      </motion.div>
     </section>
   )
 }
